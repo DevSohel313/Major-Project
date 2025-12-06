@@ -1,0 +1,84 @@
+[project]
+# Whether to enable telemetry (default: true). No personal data is collected.
+enable_telemetry = true
+
+# List of environment variables to be provided by each user to use the app.
+user_env = []
+
+# Duration (in seconds) during which the session is saved when the connection is lost
+session_timeout = 3600
+
+# Enable third parties caching (e.g LangChain cache)
+cache = false
+
+# Authorized origins
+allow_origins = ["*"]
+
+[features]
+# Show the prompt playground
+prompt_playground = true
+
+# Process and display HTML in messages. This can be a security risk (see https://stackoverflow.com/questions/19603097/why-is-it-dangerous-to-render-user-generated-html-or-javascript)
+unsafe_allow_html = true
+
+# Process and display mathematical expressions. This can clash with PII detection when dealing with banking data.
+latex = true
+
+# Automatically tag threads with the current chat profile (if a chat profile is used)
+auto_tag_thread = true
+
+# Authorize users to spontaneously upload files with messages
+[features.spontaneous_file_upload]
+    enabled = true
+    accept = ["*/*"]
+    max_files = 20
+    max_size_mb = 500
+
+[UI]
+# Name of the app and chatbot.
+name = "TechStream AI Support"
+
+# Show the readme while the thread is empty.
+show_readme_as_default = true
+
+# Description of the app and chatbot. This is used for HTML tags.
+description = "Advanced Multi-Agent RAG System for TechStream Customer Support"
+
+# Large size content are by default collapsed for a cleaner ui
+default_collapse_content = true
+
+# The default value for the expand messages settings.
+default_expand_messages = false
+
+# Hide the chain of thought details from the user in the UI.
+hide_cot = false
+
+# Link to your github repo. This will add a github button in the UI's header.
+github = "https://github.com/DevSohel313/Major-Project"
+
+# Specify a CSS file that can be used to customize the user interface.
+custom_css = "/public/custom.css"
+
+[UI.theme]
+    default = "dark"
+
+[UI.theme.light]
+    background = "#FAFAFA"
+    paper = "#FFFFFF"
+
+    [UI.theme.light.primary]
+        main = "#667eea"
+        dark = "#5568d3"
+        light = "#8599f3"
+
+[UI.theme.dark]
+    background = "#1a1a2e"
+    paper = "#16213e"
+
+    [UI.theme.dark.primary]
+        main = "#667eea"
+        dark = "#5568d3"
+        light = "#8599f3"
+
+[meta]
+generated_by = "1.0.0"

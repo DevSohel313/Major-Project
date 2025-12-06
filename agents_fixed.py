@@ -12,6 +12,10 @@ import os
 from typing import List, Dict, Any, Tuple
 from datetime import datetime
 import json
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -20,19 +24,86 @@ from langchain_core.prompts import PromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.documents import Document
 
-# LangFuse Integration (Correct Way)
+# ============================================================================
+# MULTI-OBSERVABILITY SETUP: 4 Tools Running Simultaneously
+# ============================================================================
+
+# 1. LangFuse Integration
 try:
     from langfuse import get_client, propagate_attributes
-    from langfuse.langchain import CallbackHandler
+    from langfuse.langchain import CallbackHandler as LangfuseCallback
     LANGFUSE_AVAILABLE = True
     print("✅ LangFuse loaded successfully")
 except ImportError:
     LANGFUSE_AVAILABLE = False
-    print("⚠️  LangFuse not installed. Install with: pip install langfuse")
-    CallbackHandler = None
+    print("⚠️  LangFuse not installed")
+    LangfuseCallback = None
 
-# Configuration
-os.environ["GOOGLE_API_KEY"] = "AIzaSyB6gsQ3i0Jh4eo1snxDZvj3pMVUTU7Wz7w"
+# 2. Phoenix (Arize AI) - Local Observability
+try:
+    import phoenix as px
+    from phoenix.otel import register
+    from openinference.instrumentation.langchain import LangChainInstrumentor
+    
+    # Launch Phoenix UI
+    phoenix_session = px.launch_app()
+    # Register Phoenix as OpenTelemetry backend
+    tracer_provider = register()
+    # Instrument LangChain
+    LangChainInstrumentor().instrument(tracer_provider=tracer_provider)
+    
+    PHOENIX_AVAILABLE = True
+    print(f"✅ Phoenix loaded - UI at http://localhost:6006")
+except ImportError as e:
+    PHOENIX_AVAILABLE = False
+    print(f"⚠️  Phoenix not fully installed. Install with: pip install arize-phoenix openinference-instrumentation-langchain")
+except Exception as e:
+    PHOENIX_AVAILABLE = False
+    print(f"⚠️  Phoenix initialization failed: {e}")
+
+# 3. LangSmith (Official LangChain)
+try:
+    langsmith_key = os.getenv("LANGSMITH_API_KEY", "")
+    if langsmith_key:
+        os.environ["LANGCHAIN_TRACING_V2"] = "true"
+        os.environ["LANGCHAIN_PROJECT"] = "TechStream-AI-Support"
+        os.environ["LANGCHAIN_API_KEY"] = langsmith_key
+        LANGSMITH_AVAILABLE = True
+        print("✅ LangSmith tracing enabled")
+    else:
+        LANGSMITH_AVAILABLE = False
+        print("⚠️  LangSmith API key not set. Get one from: https://smith.langchain.com")
+except Exception as e:
+    LANGSMITH_AVAILABLE = False
+    print(f"⚠️  LangSmith setup failed: {e}")
+
+# 4. OpenLLMetry (Traceloop) - OpenTelemetry-based observability
+try:
+    from traceloop.sdk import Traceloop
+    # Initialize Traceloop with optional endpoint
+    Traceloop.init(
+        app_name="techstream-ai-support",
+        disable_batch=False,
+        # Optional: Send to your own backend (Jaeger, Zipkin, etc.)
+        # exporter_endpoint="http://localhost:4318"
+    )
+    OPENLLMETRY_AVAILABLE = True
+    print("✅ OpenLLMetry (Traceloop) initialized")
+except ImportError:
+    OPENLLMETRY_AVAILABLE = False
+    print("⚠️  OpenLLMetry not installed. Install with: pip install traceloop-sdk")
+except Exception as e:
+    OPENLLMETRY_AVAILABLE = False
+    print(f"⚠️  OpenLLMetry initialization skipped: {e}")
+
+print("\n" + "="*70)
+print("📊 OBSERVABILITY TOOLS STATUS:")
+print("="*70)
+print(f"1. LangFuse:     {'✅ Active' if LANGFUSE_AVAILABLE else '❌ Inactive'}")
+print(f"2. Phoenix:      {'✅ Active (http://localhost:6006)' if PHOENIX_AVAILABLE else '❌ Inactive'}")
+print(f"3. LangSmith:    {'✅ Active' if LANGSMITH_AVAILABLE else '❌ Inactive'}")
+print(f"4. OpenLLMetry:  {'✅ Active' if OPENLLMETRY_AVAILABLE else '❌ Inactive'}")
+print("="*70 + "\n")
 
 # Get LangFuse client
 langfuse = get_client() if LANGFUSE_AVAILABLE else None
@@ -113,6 +184,35 @@ class ConversationMemory:
 
 # Global conversation memory
 conversation_memory = ConversationMemory()
+
+
+# ============================================================================
+# CALLBACK MANAGEMENT - Combine all observability tools
+# ============================================================================
+
+def get_all_callbacks(session_id: str = None, metadata: dict = None):
+    """Get callbacks from all active observability tools."""
+    callbacks = []
+    
+    # 1. LangFuse
+    if LANGFUSE_AVAILABLE and LangfuseCallback:
+        try:
+            # Create LangFuse callback (session_id handled via propagate_attributes)
+            langfuse_cb = LangfuseCallback()
+            callbacks.append(langfuse_cb)
+        except Exception as e:
+            print(f"⚠️  LangFuse callback failed: {e}")
+    
+    # 2. Phoenix - Auto-instrumented, no callback needed
+    # Phoenix automatically captures LangChain calls
+    
+    # 3. LangSmith - Uses environment variables, no callback needed
+    # LangSmith automatically traces when LANGCHAIN_TRACING_V2=true
+    
+    # 4. OpenLLMetry - Auto-instrumented, no callback needed
+    # OpenLLMetry automatically captures all LLM calls
+    
+    return callbacks
 
 
 # ============================================================================
@@ -428,10 +528,14 @@ class EnhancedMultiAgentOrchestrator:
             session_id = f"session_{datetime.now().timestamp()}"
             context = ""
         
-        # Create LangFuse handler for this query
-        langfuse_handler = CallbackHandler() if LANGFUSE_AVAILABLE else None
+        # Get all observability callbacks
+        all_callbacks = get_all_callbacks(
+            session_id=session_id,
+            metadata={"query": query, "timestamp": datetime.now().isoformat()}
+        )
+        langfuse_handler = all_callbacks[0] if all_callbacks and LANGFUSE_AVAILABLE else None
         
-        # Use propagate_attributes to set session_id on all operations
+        # Use propagate_attributes for LangFuse session tracking
         if LANGFUSE_AVAILABLE and langfuse:
             with propagate_attributes(
                 session_id=session_id,

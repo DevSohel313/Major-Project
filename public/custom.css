@@ -1,0 +1,177 @@
+/* Custom CSS for TechStream AI Support - Chainlit */
+
+/* Main container enhancements */
+body {
+    font-family: 'Inter', 'Segoe UI', sans-serif !important;
+}
+
+/* Enhanced gradient background */
+.MuiBox-root {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%) !important;
+}
+
+/* Message bubbles */
+.step {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    backdrop-filter: blur(10px);
+}
+
+/* User messages */
+.step.user {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3) !important;
+}
+
+/* Assistant messages */
+.step.assistant {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-left: 4px solid #667eea !important;
+}
+
+/* Input field styling */
+.MuiInputBase-root {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px !important;
+    border: 2px solid rgba(255, 255, 255, 0.15) !important;
+}
+
+.MuiInputBase-root:focus-within {
+    border-color: #667eea !important;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2) !important;
+}
+
+/* Button styling */
+.MuiButton-root {
+    border-radius: 12px !important;
+    font-weight: 600 !important;
+    text-transform: none !important;
+    transition: all 0.3s ease !important;
+}
+
+.MuiButton-containedPrimary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3) !important;
+}
+
+.MuiButton-containedPrimary:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4) !important;
+}
+
+/* Starter buttons */
+.starter-button {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    border-radius: 12px !important;
+    transition: all 0.3s ease !important;
+}
+
+.starter-button:hover {
+    background: rgba(102, 126, 234, 0.2) !important;
+    border-color: #667eea !important;
+    transform: translateX(4px) !important;
+}
+
+/* Code blocks */
+pre {
+    background: rgba(0, 0, 0, 0.3) !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.1) !important;
+    border-radius: 4px !important;
+    padding: 2px 6px !important;
+    color: #e879f9 !important;
+}
+
+/* Links */
+a {
+    color: #818cf8 !important;
+    text-decoration: none !important;
+    transition: color 0.2s ease !important;
+}
+
+a:hover {
+    color: #a78bfa !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(102, 126, 234, 0.5);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(102, 126, 234, 0.7);
+}
+
+/* Avatar styling */
+.MuiAvatar-root {
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3) !important;
+}
+
+/* Thinking indicator */
+.thinking {
+    color: #94a3b8 !important;
+    font-style: italic;
+}
+
+/* Header styling */
+.MuiAppBar-root {
+    background: rgba(255, 255, 255, 0.05) !important;
+    backdrop-filter: blur(10px) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Paper components */
+.MuiPaper-root {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    backdrop-filter: blur(10px) !important;
+}
+
+/* Markdown content */
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3 {
+    color: #f1f5f9 !important;
+    margin-top: 1.5em !important;
+}
+
+.markdown-content p {
+    color: #cbd5e1 !important;
+    line-height: 1.7 !important;
+}
+
+/* Source citations */
+.source-citation {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border-radius: 8px !important;
+    padding: 12px !important;
+    border-left: 3px solid #667eea !important;
+    margin: 8px 0 !important;
+}
+
+/* Status badges */
+.status-badge {
+    background: rgba(16, 185, 129, 0.1) !important;
+    border: 1px solid rgba(16, 185, 129, 0.3) !important;
+    border-radius: 6px !important;
+    padding: 4px 12px !important;
+    color: #10b981 !important;
+    font-weight: 500 !important;
+}

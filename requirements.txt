@@ -22,15 +22,21 @@ sentence-transformers
 # Required to fix the "Keras 3" error we encountered
 tf-keras
 
-# --- Web Server ---
+# --- Web Server & UI ---
 fastapi
 uvicorn
 pydantic
 python-multipart  # For file uploads
+gradio  # Original UI framework
+chainlit  # Modern conversational AI UI (recommended)
 
-# --- Observability & Monitoring (Free Tier) ---
-langfuse  # LLM observability and tracing
-tenacity  # Retry logic
+# --- Observability & Monitoring (4 Tools - Free Tier) ---
+langfuse                                # LangFuse - LLM tracing and monitoring
+arize-phoenix                          # Phoenix - Local observability and debugging
+openinference-instrumentation-langchain # Phoenix LangChain instrumentation
+langsmith                              # LangSmith - Official LangChain observability  
+traceloop-sdk                          # OpenLLMetry - OpenTelemetry-based observability
+tenacity                               # Retry logic
 
 # --- Optional: For Advanced Multi-Agent Systems ---
 # langgraph  # Uncomment if you want state machine orchestration
