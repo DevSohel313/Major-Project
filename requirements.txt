@@ -1,0 +1,37 @@
+# --- Core Framework ---
+langchain
+langchain-core
+langchain-text-splitters
+python-dotenv
+
+# --- The Brain (LLM) ---
+# Used to chat with Google Gemini (Free Tier)
+langchain-google-genai
+
+# --- The Database (Memory) ---
+# Used to store and retrieve your documents
+chromadb
+langchain-chroma
+
+# --- Local Embeddings (The "Filing System") ---
+# Used to run the embedding model on your CPU (Free/Unlimited)
+langchain-huggingface
+sentence-transformers
+
+# --- Compatibility Fixes ---
+# Required to fix the "Keras 3" error we encountered
+tf-keras
+
+# --- Web Server ---
+fastapi
+uvicorn
+pydantic
+python-multipart  # For file uploads
+
+# --- Observability & Monitoring (Free Tier) ---
+langfuse  # LLM observability and tracing
+tenacity  # Retry logic
+
+# --- Optional: For Advanced Multi-Agent Systems ---
+# langgraph  # Uncomment if you want state machine orchestration
+# redis  # For production conversation memory
