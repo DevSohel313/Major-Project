@@ -112,7 +112,7 @@ def format_agent_steps(result: Dict[str, Any]) -> str:
     
     # Step 5: Generator
     steps_text += f"**💬 Step 5: Generator Agent**\n"
-    steps_text += f"- Model: Gemini 2.0 Flash Lite\n"
+    steps_text += f"- Model: Llama 3.3 70B (Groq)\n"
     steps_text += f"- Temperature: 0.3\n"
     steps_text += f"- Sources Used: {len(result.get('sources', []))}\n"
     
@@ -222,26 +222,22 @@ async def on_message(message: cl.Message):
             )
             await sources_msg.send()
         
-        # Add observability traces for all 4 tools
+        # Add observability traces for 3 tools
         trace_content = "\n### 📊 View Detailed Traces in Observability Tools\n\n"
         trace_content += "**1. 🔵 LangFuse** (Cloud Tracing)\n"
         trace_content += f"   → [View Session Traces](https://us.cloud.langfuse.com)\n"
         trace_content += f"   → Session ID: `{session_id}`\n\n"
         
-        trace_content += "**2. 🟠 Phoenix** (Local Dashboard)\n"
-        trace_content += "   → [Open Phoenix UI](http://localhost:6006)\n"
-        trace_content += "   → Real-time trace visualization & debugging\n\n"
-        
-        trace_content += "**3. 🟢 LangSmith** (Official LangChain)\n"
+        trace_content += "**2. 🟢 LangSmith** (Official LangChain)\n"
         trace_content += "   → [View in LangSmith](https://smith.langchain.com)\n"
         trace_content += "   → Project: `TechStream-AI-Support`\n\n"
         
-        trace_content += "**4. 🔴 OpenLLMetry** (Traceloop)\n"
+        trace_content += "**3. 🔴 OpenLLMetry** (Traceloop)\n"
         trace_content += "   → [View in Traceloop](https://app.traceloop.com)\n"
         trace_content += "   → OpenTelemetry-based monitoring\n\n"
         
         trace_content += "---\n"
-        trace_content += "*💡 Tip: Each tool provides different insights - explore all 4 for comprehensive monitoring!*\n"
+        trace_content += "*💡 Tip: Each tool provides different insights - explore all 3 for comprehensive monitoring!*\n"
         
         trace_link_msg = cl.Message(
             content=trace_content,
@@ -269,48 +265,48 @@ async def on_message(message: cl.Message):
                 if match:
                     retry_time = f"~{int(float(match.group(1)))} seconds"
             
-            final_error_content = f"""## 🚫 API Quota Exceeded
+            final_error_content = f"""## 🚫 API Rate Limit Reached
 
-**You've reached the Gemini API free tier limit (200 requests/day).**
+**You've reached the Groq API rate limit.**
 
 ### 📊 What Happened:
-- **Limit:** 200 requests per day for `gemini-2.0-flash-lite`
-- **Status:** Daily quota exhausted
-- **Reset:** Wait approximately **{retry_time}** or until next day
+- **Model:** Llama 3.3 70B on Groq
+- **Limits:** 14,400 requests/day, 12,000 tokens/minute
+- **Status:** Rate limit reached
+- **Reset:** Wait approximately **{retry_time}** or until quota resets
 
 ### 💡 Solutions:
 
 **Option 1: Wait & Retry** ⏰
-- Free tier resets after the wait time shown above
-- Or wait until tomorrow for fresh quota
+- Rate limits reset automatically
+- Wait for the retry time shown above
 
-**Option 2: Get a New API Key** 🔑
-- Visit [Google AI Studio](https://aistudio.google.com/apikey)
-- Create a new API key
-- Update your `.env` file with the new key
+**Option 2: Check Your API Key** 🔑
+- Visit [Groq Console](https://console.groq.com)
+- Verify your API key is active
+- Check your usage dashboard
 
-**Option 3: Enable Billing** 💳
-- [Enable billing](https://console.cloud.google.com/billing) on your Google Cloud project
-- Upgrade to paid tier for higher limits
-- Free trial credits may be available
+**Option 3: Switch Models** 🔄
+- Try Llama 3.1 8B (higher limits: 14,400 req/day)
+- Or Llama 4 Scout (30,000 tokens/minute)
 
 ### 📚 Learn More:
-- [Gemini API Rate Limits](https://ai.google.dev/gemini-api/docs/rate-limits)
-- [Monitor Usage](https://ai.dev/usage?tab=rate-limit)
+- [Groq API Documentation](https://console.groq.com/docs)
+- [Rate Limits Guide](https://console.groq.com/docs/rate-limits)
 
 ---
-*💡 Tip: Consider switching to `gemini-1.5-flash` which has higher free tier limits*
+*💡 Tip: Groq offers much better limits than Gemini - enjoy 14,400 requests/day!*
 
-"""
+*(This error is now saved to history)*"""
         
         elif "expired" in error_msg.lower() or "invalid" in error_msg.lower():
             final_error_content = """## 🔑 API Key Issue
 
-**Your Google API key is expired or invalid.**
+**Your Groq API key is expired or invalid.**
 
 ### Solutions:
-1. Generate a new API key at [Google AI Studio](https://aistudio.google.com/apikey)
-2. Update the `GOOGLE_API_KEY` in your `.env` file
+1. Get your API key from [Groq Console](https://console.groq.com/keys)
+2. Update the `GROQ_API_KEY` in your `.env` file
 3. Restart the Chainlit app
 
 Need help? Check the error logs for more details."""

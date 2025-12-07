@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 # Load environment variables from .env file
 load_dotenv()
 
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
 from langchain_core.prompts import PromptTemplate
@@ -39,30 +39,7 @@ except ImportError:
     print("⚠️  LangFuse not installed")
     LangfuseCallback = None
 
-# 2. Phoenix (Arize AI) - Local Observability
-try:
-    import phoenix as px
-    from phoenix.otel import register
-    from openinference.instrumentation.langchain import LangChainInstrumentor
-    
-    # Launch Phoenix UI with custom gRPC port to avoid conflicts
-    os.environ["PHOENIX_GRPC_PORT"] = "14317"  # Use port 14317 instead of default 4317
-    phoenix_session = px.launch_app()
-    # Register Phoenix as OpenTelemetry backend
-    tracer_provider = register()
-    # Instrument LangChain
-    LangChainInstrumentor().instrument(tracer_provider=tracer_provider)
-    
-    PHOENIX_AVAILABLE = True
-    print(f"✅ Phoenix loaded - UI at http://localhost:6006")
-except ImportError as e:
-    PHOENIX_AVAILABLE = False
-    print(f"⚠️  Phoenix not fully installed. Install with: pip install arize-phoenix openinference-instrumentation-langchain")
-except Exception as e:
-    PHOENIX_AVAILABLE = False
-    print(f"⚠️  Phoenix initialization failed: {e}")
-
-# 3. LangSmith (Official LangChain)
+# 2. LangSmith (Official LangChain)
 try:
     langsmith_key = os.getenv("LANGSMITH_API_KEY", "")
     if langsmith_key:
@@ -101,9 +78,8 @@ print("\n" + "="*70)
 print("📊 OBSERVABILITY TOOLS STATUS:")
 print("="*70)
 print(f"1. LangFuse:     {'✅ Active' if LANGFUSE_AVAILABLE else '❌ Inactive'}")
-print(f"2. Phoenix:      {'✅ Active (http://localhost:6006)' if PHOENIX_AVAILABLE else '❌ Inactive'}")
-print(f"3. LangSmith:    {'✅ Active' if LANGSMITH_AVAILABLE else '❌ Inactive'}")
-print(f"4. OpenLLMetry:  {'✅ Active' if OPENLLMETRY_AVAILABLE else '❌ Inactive'}")
+print(f"2. LangSmith:    {'✅ Active' if LANGSMITH_AVAILABLE else '❌ Inactive'}")
+print(f"3. OpenLLMetry:  {'✅ Active' if OPENLLMETRY_AVAILABLE else '❌ Inactive'}")
 print("="*70 + "\n")
 
 # Get LangFuse client
@@ -124,14 +100,14 @@ vectorstore = Chroma(
     collection_name="techstream_knowledge"
 )
 
-print("Initializing LLMs...")
+print("Initializing LLMs with Groq (Llama 3.3 70B)...")
 # Router and Grader need deterministic outputs
-# Set max_retries=1 to fail fast on quota/rate limit errors instead of retrying forever
-router_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0, max_retries=1)
-rewriter_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0, max_retries=1)
-grader_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0, max_retries=1)
+# Groq offers 14,400 requests/day with 12,000 tokens/minute - much better than Gemini!
+router_llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0, max_retries=1)
+rewriter_llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0, max_retries=1)
+grader_llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0, max_retries=1)
 # Generator can be more creative
-generator_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0.3, max_retries=1)
+generator_llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0.3, max_retries=1)
 
 
 # ============================================================================
