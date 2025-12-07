@@ -5,8 +5,8 @@ langchain-text-splitters
 python-dotenv
 
 # --- The Brain (LLM) ---
-# Used to chat with Google Gemini (Free Tier)
-langchain-google-genai
+# Used to chat with Groq (Llama 3.3 70B - Fast & Free)
+langchain-groq
 
 # --- The Database (Memory) ---
 # Used to store and retrieve your documents
@@ -23,12 +23,9 @@ sentence-transformers
 tf-keras
 
 # --- Web Server & UI ---
-fastapi
-uvicorn
-pydantic
-python-multipart  # For file uploads
-gradio  # Original UI framework
-chainlit  # Modern conversational AI UI (recommended)
+chainlit  # Modern conversational AI UI
+aiofiles  # Required for Chainlit file operations
+aiosqlite  # Required for Chainlit SQLite async operations
 
 # --- Observability & Monitoring (4 Tools - Free Tier) ---
 langfuse                                # LangFuse - LLM tracing and monitoring
