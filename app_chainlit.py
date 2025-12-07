@@ -1,19 +1,84 @@
-"""
+﻿"""
 TechStream AI Support - Chainlit Implementation
 Multi-Agent RAG System with LangFuse Tracing
 """
 
 import os
 import chainlit as cl
+from chainlit.types import ThreadDict
 from datetime import datetime
 from typing import Dict, Any
 from dotenv import load_dotenv
+from chainlit.data.sql_alchemy import SQLAlchemyDataLayer
+import asyncio
 
-# Load environment variables from .env file
+# Load environment variables from .env file BEFORE importing Chainlit modules
 load_dotenv()
+
+# CRITICAL: Ensure Chainlit auth secret is set from .env
+# Chainlit looks for this environment variable at startup
+if "CHAINLIT_AUTH_SECRET" in os.environ:
+    print(f"✅ CHAINLIT_AUTH_SECRET loaded from .env")
+else:
+    print("⚠️  WARNING: CHAINLIT_AUTH_SECRET not found in environment!")
 
 # Import working agents
 from agents_fixed import query_with_memory, conversation_memory
+
+# --- 1. DATA LAYER CONFIGURATION (SQLite) ---
+# CRITICAL: This decorator registers the data layer for chat history
+@cl.data_layer
+def get_data_layer():
+    """Initialize and return the SQLAlchemy data layer"""
+    return SQLAlchemyDataLayer(conninfo="sqlite+aiosqlite:///.chainlit/chainlit.db")
+
+# Simple authentication to enable chat history sidebar
+# This creates a default "guest" user that enables data persistence
+@cl.password_auth_callback
+def auth_callback(username: str, password: str):
+    # Hardcoded check for admin/admin
+    if (username, password) == ("admin", "admin"):
+        return cl.User(
+            identifier="admin", 
+            metadata={"role": "admin", "provider": "credentials"}
+        )
+    else:
+        # If they type anything else, login fails (Access Denied)
+        return None
+
+@cl.on_chat_resume
+async def on_chat_resume(thread: ThreadDict):
+    """Resume a persisted chat thread - CRITICAL: Restores conversation memory"""
+    # Get the thread ID and restore session
+    thread_id = thread.get("id")
+    session_id = f"resumed_{thread_id}"
+    cl.user_session.set("session_id", session_id)
+    
+    # Don't show welcome message on resume
+    cl.user_session.set("first_message", False)
+    
+    # CRITICAL: Restore conversation memory from thread history
+    # This ensures the RAG agent has context from previous messages
+    steps = thread.get("steps", [])
+    
+    # Create new session in conversation memory
+    conversation_memory.create_session(session_id)
+    
+    # Iterate through thread steps and rebuild conversation context
+    for step in steps:
+        step_type = step.get("type")
+        step_output = step.get("output", "")
+        
+        # User messages
+        if step_type == "user_message":
+            conversation_memory.add_message(session_id, "user", step_output)
+        
+        # Assistant/AI messages
+        elif step_type == "assistant_message" or step_type == "ai_message":
+            conversation_memory.add_message(session_id, "assistant", step_output)
+    
+    # Chainlit automatically displays previous messages from the database
+    # No need to manually send messages - the UI will show the history
 
 
 def format_agent_steps(result: Dict[str, Any]) -> str:
@@ -61,7 +126,10 @@ async def on_chat_start():
     session_id = f"session_{datetime.now().timestamp()}"
     cl.user_session.set("session_id", session_id)
     
-    # Welcome message
+    # Set flag to indicate first message
+    cl.user_session.set("first_message", True)
+    
+    # Welcome message (only shown once)
     welcome_msg = f"""# 🤖 Welcome to TechStream AI Support!
 
 I'm your **Advanced Multi-Agent AI Assistant**, powered by 5 specialized AI agents working together to provide accurate, context-aware support.
@@ -101,6 +169,11 @@ async def on_message(message: cl.Message):
     # Get session ID
     session_id = cl.user_session.get("session_id")
     
+    # Check if this is the first message (skip welcome on subsequent messages)
+    is_first = cl.user_session.get("first_message", False)
+    if is_first:
+        cl.user_session.set("first_message", False)
+    
     # Create thinking message with steps
     thinking_msg = cl.Message(content="")
     await thinking_msg.send()
@@ -122,11 +195,8 @@ async def on_message(message: cl.Message):
         # Process through multi-agent system
         result = query_with_memory(message.content, session_id)
         
-        # Create main response message
-        response_msg = cl.Message(content="")
-        
-        # Add the answer
-        response_msg.content = result['answer']
+        # Send the main response message directly
+        response_msg = cl.Message(content="\n" + result['answer'] + "\n")
         await response_msg.send()
         
         # Create expandable agent trace
@@ -141,9 +211,10 @@ async def on_message(message: cl.Message):
         
         # Add source citations if available
         if result.get('sources'):
-            sources_text = "### 📚 Source Documents\n\n"
+            sources_text = "\n### 📚 Source Documents\n\n"
             for i, source in enumerate(result['sources'], 1):
                 sources_text += f"**[{i}]** {source}\n"
+            sources_text += "\n"
             
             sources_msg = cl.Message(
                 content=sources_text,
@@ -152,7 +223,7 @@ async def on_message(message: cl.Message):
             await sources_msg.send()
         
         # Add observability traces for all 4 tools
-        trace_content = "### 📊 View Detailed Traces in Observability Tools\n\n"
+        trace_content = "\n### 📊 View Detailed Traces in Observability Tools\n\n"
         trace_content += "**1. 🔵 LangFuse** (Cloud Tracing)\n"
         trace_content += f"   → [View Session Traces](https://us.cloud.langfuse.com)\n"
         trace_content += f"   → Session ID: `{session_id}`\n\n"
@@ -170,7 +241,7 @@ async def on_message(message: cl.Message):
         trace_content += "   → OpenTelemetry-based monitoring\n\n"
         
         trace_content += "---\n"
-        trace_content += "*💡 Tip: Each tool provides different insights - explore all 4 for comprehensive monitoring!*"
+        trace_content += "*💡 Tip: Each tool provides different insights - explore all 4 for comprehensive monitoring!*\n"
         
         trace_link_msg = cl.Message(
             content=trace_content,
@@ -184,29 +255,93 @@ async def on_message(message: cl.Message):
     except Exception as e:
         error_msg = str(e)
         
-        # Check for rate limit
-        if "429" in error_msg or "quota" in error_msg.lower():
-            error_response = """## ⚠️ Rate Limit Reached
+        # 1. Remove the "Thinking..." spinner so it doesn't get stuck in history
+        await thinking_msg.remove()
+        
+        # 2. Determine the correct error message
+        final_error_content = ""
+        if "429" in error_msg or "quota" in error_msg.lower() or "ResourceExhausted" in error_msg:
+            # Extract retry time if available
+            retry_time = "~60 seconds"
+            if "retry in" in error_msg.lower():
+                import re
+                match = re.search(r'retry in (\d+\.?\d*)', error_msg.lower())
+                if match:
+                    retry_time = f"~{int(float(match.group(1)))} seconds"
+            
+            final_error_content = f"""## 🚫 API Quota Exceeded
 
-**Gemini API free tier quota exceeded.**
+**You've reached the Gemini API free tier limit (200 requests/day).**
+
+### 📊 What Happened:
+- **Limit:** 200 requests per day for `gemini-2.0-flash-lite`
+- **Status:** Daily quota exhausted
+- **Reset:** Wait approximately **{retry_time}** or until next day
+
+### 💡 Solutions:
+
+**Option 1: Wait & Retry** ⏰
+- Free tier resets after the wait time shown above
+- Or wait until tomorrow for fresh quota
+
+**Option 2: Get a New API Key** 🔑
+- Visit [Google AI Studio](https://aistudio.google.com/apikey)
+- Create a new API key
+- Update your `.env` file with the new key
+
+**Option 3: Enable Billing** 💳
+- [Enable billing](https://console.cloud.google.com/billing) on your Google Cloud project
+- Upgrade to paid tier for higher limits
+- Free trial credits may be available
+
+### 📚 Learn More:
+- [Gemini API Rate Limits](https://ai.google.dev/gemini-api/docs/rate-limits)
+- [Monitor Usage](https://ai.dev/usage?tab=rate-limit)
+
+---
+*💡 Tip: Consider switching to `gemini-1.5-flash` which has higher free tier limits*
+
+"""
+        
+        elif "expired" in error_msg.lower() or "invalid" in error_msg.lower():
+            final_error_content = """## 🔑 API Key Issue
+
+**Your Google API key is expired or invalid.**
 
 ### Solutions:
-1. ⏰ **Wait 60 seconds** (quota resets automatically)
-2. 🔑 Enable billing on your Google AI API key
-3. 🔄 Use a different API key
+1. Generate a new API key at [Google AI Studio](https://aistudio.google.com/apikey)
+2. Update the `GOOGLE_API_KEY` in your `.env` file
+3. Restart the Chainlit app
 
-Please try again in a moment!"""
-        else:
-            error_response = f"""## ❌ Error Occurred
-
-**Error:** {error_msg}
-
-Please try rephrasing your question or contact support if the issue persists."""
+Need help? Check the error logs for more details."""
         
-        thinking_msg.content = error_response
-        await thinking_msg.update()
+        else:
+            final_error_content = f"""## ❌ Error Occurred
 
+**Something went wrong while processing your request.**
 
+### Error Details:
+```
+{error_msg[:500]}
+```
+
+### What to try:
+- Rephrase your question
+- Wait a moment and try again
+- Check the terminal logs for detailed error information
+- Contact support if the issue persists
+
+### 📊 Observability:
+Check the observability dashboards for detailed traces:
+- [LangFuse](https://us.cloud.langfuse.com)
+- [Phoenix](http://localhost:6006)
+- [LangSmith](https://smith.langchain.com)"""
+        
+        # 3. CRITICAL: Send as a NEW message so it saves to the database
+        await cl.Message(
+            content=final_error_content,
+            author="System Error"
+        ).send()
 @cl.on_chat_end
 async def on_chat_end():
     """Handle chat session end"""
@@ -215,9 +350,7 @@ async def on_chat_end():
         # Clear conversation memory
         conversation_memory.clear_session(session_id)
     
-    await cl.Message(
-        content="👋 **Session ended.** Thank you for using TechStream AI Support!"
-    ).send()
+    # Don't send a message on chat end - it interferes with chat resume
 
 
 @cl.action_callback("clear_session")

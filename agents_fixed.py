@@ -45,7 +45,8 @@ try:
     from phoenix.otel import register
     from openinference.instrumentation.langchain import LangChainInstrumentor
     
-    # Launch Phoenix UI
+    # Launch Phoenix UI with custom gRPC port to avoid conflicts
+    os.environ["PHOENIX_GRPC_PORT"] = "14317"  # Use port 14317 instead of default 4317
     phoenix_session = px.launch_app()
     # Register Phoenix as OpenTelemetry backend
     tracer_provider = register()
@@ -125,11 +126,12 @@ vectorstore = Chroma(
 
 print("Initializing LLMs...")
 # Router and Grader need deterministic outputs
-router_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0)
-rewriter_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0)
-grader_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0)
+# Set max_retries=1 to fail fast on quota/rate limit errors instead of retrying forever
+router_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0, max_retries=1)
+rewriter_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0, max_retries=1)
+grader_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0, max_retries=1)
 # Generator can be more creative
-generator_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0.3)
+generator_llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite", temperature=0.3, max_retries=1)
 
 
 # ============================================================================
